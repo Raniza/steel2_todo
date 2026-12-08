@@ -2,6 +2,7 @@ const elements = {
   account: document.querySelector('#account'),
   accountName: document.querySelector('#account-name'),
   accountRole: document.querySelector('#account-role'),
+  addUserDialog: document.querySelector('#add-user-dialog'),
   addUserForm: document.querySelector('#add-user-form'),
   addUserTab: document.querySelector('#add-user-tab'),
   addUserView: document.querySelector('#add-user-view'),
@@ -13,13 +14,31 @@ const elements = {
   assigneeField: document.querySelector('#assignee-field'),
   assigneeFilter: document.querySelector('#assignee-filter'),
   assigneeFilterField: document.querySelector('#assignee-filter-field'),
+  cancelAddUser: document.querySelector('#cancel-add-user'),
+  cancelDeleteUser: document.querySelector('#cancel-delete-user'),
+  cancelEditUser: document.querySelector('#cancel-edit-user'),
   cancelResetRequest: document.querySelector('#cancel-reset-request'),
+  cancelChangeOwnPassword: document.querySelector('#cancel-change-own-password'),
+  addUserError: document.querySelector('#add-user-error'),
+  changeOwnPasswordDialog: document.querySelector('#change-own-password-dialog'),
+  changeOwnPasswordError: document.querySelector('#change-own-password-error'),
+  changeOwnPasswordForm: document.querySelector('#change-own-password-form'),
   clearTodoDates: document.querySelector('#clear-todo-dates'),
   confirmPassword: document.querySelector('#confirm-password'),
   createTodoPanel: document.querySelector('#create-todo-panel'),
   dashboardTab: document.querySelector('#dashboard-tab'),
   dashboardView: document.querySelector('#dashboard-view'),
   deadlineChart: document.querySelector('#deadline-chart'),
+  deleteUserDialog: document.querySelector('#delete-user-dialog'),
+  deleteUserError: document.querySelector('#delete-user-error'),
+  deleteUserMessage: document.querySelector('#delete-user-message'),
+  editUserDialog: document.querySelector('#edit-user-dialog'),
+  editUserEmail: document.querySelector('#edit-user-email'),
+  editUserError: document.querySelector('#edit-user-error'),
+  editUserForm: document.querySelector('#edit-user-form'),
+  editUserName: document.querySelector('#edit-user-name'),
+  editUserNik: document.querySelector('#edit-user-nik'),
+  editUserRole: document.querySelector('#edit-user-role'),
   exitFullScreen: document.querySelector('#exit-fullscreen'),
   loginNik: document.querySelector('#login-nik'),
   loginForm: document.querySelector('#login-form'),
@@ -34,6 +53,8 @@ const elements = {
   logsView: document.querySelector('#logs-view'),
   notice: document.querySelector('#notice'),
   newPassword: document.querySelector('#new-password'),
+  ownNewPassword: document.querySelector('#own-new-password'),
+  ownConfirmPassword: document.querySelector('#own-confirm-password'),
   newUserEmail: document.querySelector('#new-user-email'),
   newUserName: document.querySelector('#new-user-name'),
   newUserNik: document.querySelector('#new-user-nik'),
@@ -51,6 +72,9 @@ const elements = {
   reviseDueDateReason: document.querySelector('#revise-due-date-reason'),
   signOut: document.querySelector('#sign-out'),
   showResetRequest: document.querySelector('#show-reset-request'),
+  showAddUserDialog: document.querySelector('#show-add-user-dialog'),
+  usersTable: document.querySelector('#users-table'),
+  confirmDeleteUser: document.querySelector('#confirm-delete-user'),
   staffFilterNote: document.querySelector('#staff-filter-note'),
   statsGrid: document.querySelector('#stats-grid'),
   statusDonut: document.querySelector('#status-donut'),
@@ -75,7 +99,11 @@ const elements = {
 
 let currentState = null;
 let stateLoadRevision = 0;
+let userLoadRevision = 0;
 let todoBeingRevised = null;
+let userBeingEdited = null;
+let userBeingDeleted = null;
+let managedUsers = [];
 let currentView = 'dashboard';
 let assigneeFilter = 'all';
 let todoStatusFilter = 'last-year';
@@ -104,6 +132,16 @@ function clearNotice() {
   elements.notice.textContent = '';
   elements.notice.classList.add('hidden');
   elements.notice.classList.remove('notice-error');
+}
+
+function showDialogError(element, message) {
+  element.textContent = message;
+  element.classList.remove('hidden');
+}
+
+function clearDialogError(element) {
+  element.textContent = '';
+  element.classList.add('hidden');
 }
 
 function toast(message) {
@@ -139,6 +177,107 @@ function renderUserRoleOptions() {
   addSelectOption(elements.newUserRole, 'staff', 'Staff');
   if (currentState.profile.role === 'manager') {
     addSelectOption(elements.newUserRole, 'supervisor', 'Supervisor');
+  }
+}
+
+function canManageUser(user) {
+  return currentState?.profile?.role === 'manager' ||
+    (currentState?.profile?.role === 'supervisor' && user.role === 'staff');
+}
+
+function renderEditUserRoleOptions(currentRole) {
+  elements.editUserRole.replaceChildren();
+  if (currentRole === 'manager') {
+    addSelectOption(elements.editUserRole, 'manager', 'Manager');
+  } else {
+    addSelectOption(elements.editUserRole, 'staff', 'Staff');
+  }
+  if (currentState.profile.role === 'manager' && currentRole !== 'manager') {
+    addSelectOption(elements.editUserRole, 'supervisor', 'Supervisor');
+  }
+  elements.editUserRole.value = currentRole;
+}
+
+function renderUsers(users) {
+  managedUsers = users;
+  elements.usersTable.replaceChildren();
+  if (users.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'empty-state';
+    empty.textContent = 'Belum ada user untuk ditampilkan.';
+    elements.usersTable.append(empty);
+    return;
+  }
+
+  const table = document.createElement('table');
+  table.className = 'data-table';
+  const header = document.createElement('thead');
+  const headerRow = document.createElement('tr');
+  for (const column of ['Nama', 'NIK', 'Email', 'Role', 'Action']) {
+    const cell = document.createElement('th');
+    cell.scope = 'col';
+    cell.textContent = column;
+    headerRow.append(cell);
+  }
+  header.append(headerRow);
+
+  const body = document.createElement('tbody');
+  for (const user of users) {
+    const row = document.createElement('tr');
+    for (const value of [
+      user.fullName,
+      user.nik || '—',
+      user.email || '—',
+      String(user.role || '').toUpperCase(),
+    ]) {
+      const cell = document.createElement('td');
+      cell.textContent = value;
+      row.append(cell);
+    }
+
+    const actionCell = document.createElement('td');
+    const actions = document.createElement('div');
+    actions.className = 'table-actions';
+    const editButton = document.createElement('button');
+    editButton.className = 'button button-small';
+    editButton.type = 'button';
+    editButton.textContent = 'Edit';
+    editButton.dataset.userAction = 'edit';
+    editButton.dataset.userId = user.id;
+    editButton.disabled = !canManageUser(user);
+    const deleteButton = document.createElement('button');
+    deleteButton.className = 'button button-small';
+    deleteButton.type = 'button';
+    deleteButton.textContent = 'Hapus';
+    deleteButton.dataset.userAction = 'delete';
+    deleteButton.dataset.userId = user.id;
+    deleteButton.disabled = !canManageUser(user) || user.id === currentState.user.id;
+    if (user.id === currentState.user.id) {
+      deleteButton.title = 'Akun yang sedang digunakan tidak dapat dihapus.';
+    }
+    actions.append(editButton, deleteButton);
+    actionCell.append(actions);
+    row.append(actionCell);
+    body.append(row);
+  }
+
+  table.append(header, body);
+  elements.usersTable.append(table);
+}
+
+async function loadUsers() {
+  if (!currentState?.user || !isManagerOrSupervisor()) {
+    return;
+  }
+
+  const loadRevision = ++userLoadRevision;
+  elements.usersTable.textContent = 'Memuat daftar user...';
+  const result = await withLoading(
+    () => window.todoApp.getUsers(),
+    'Memuat daftar user...',
+  );
+  if (loadRevision === userLoadRevision) {
+    renderUsers(result.users);
   }
 }
 
@@ -426,6 +565,45 @@ elements.cancelReviseDueDate.addEventListener('click', () => {
   elements.reviseDueDateDialog.close();
 });
 
+elements.cancelChangeOwnPassword.addEventListener('click', () => {
+  elements.changeOwnPasswordDialog.close();
+});
+
+elements.changeOwnPasswordDialog.addEventListener('close', () => {
+  elements.changeOwnPasswordForm.reset();
+  clearDialogError(elements.changeOwnPasswordError);
+});
+
+elements.changeOwnPasswordForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  clearNotice();
+  clearDialogError(elements.changeOwnPasswordError);
+
+  if (!currentState?.user || currentState.passwordRecovery) {
+    showDialogError(
+      elements.changeOwnPasswordError,
+      'Silakan login dengan akun aktif untuk mengganti password.',
+    );
+    return;
+  }
+  if (elements.ownNewPassword.value !== elements.ownConfirmPassword.value) {
+    showDialogError(elements.changeOwnPasswordError, 'Konfirmasi password tidak cocok.');
+    elements.ownConfirmPassword.focus();
+    return;
+  }
+
+  try {
+    await withLoading(
+      () => window.todoApp.updatePassword(elements.ownNewPassword.value),
+      'Mengganti password...',
+    );
+    elements.changeOwnPasswordDialog.close();
+    toast('Password akun Anda berhasil diganti.');
+  } catch (error) {
+    showDialogError(elements.changeOwnPasswordError, error.message);
+  }
+});
+
 elements.reviseDueDateDialog.addEventListener('close', () => {
   todoBeingRevised = null;
   elements.reviseDueDateForm.reset();
@@ -466,13 +644,89 @@ function setView(view) {
   renderState();
 }
 
+function openEditUser(userId) {
+  const user = managedUsers.find((item) => item.id === userId);
+  if (!user || !canManageUser(user)) {
+    showNotice('Anda tidak memiliki izin untuk mengedit user ini.', true);
+    return;
+  }
+
+  userBeingEdited = user;
+  clearNotice();
+  elements.editUserName.value = user.fullName;
+  elements.editUserNik.value = user.nik || '';
+  elements.editUserEmail.value = user.email || '';
+  renderEditUserRoleOptions(user.role);
+  clearDialogError(elements.editUserError);
+  elements.editUserForm.classList.remove('hidden');
+  elements.editUserDialog.showModal();
+  elements.editUserName.focus();
+}
+
+function openDeleteUser(userId) {
+  const user = managedUsers.find((item) => item.id === userId);
+  if (
+    !user ||
+    !canManageUser(user) ||
+    user.id === currentState.user.id
+  ) {
+    showNotice('Anda tidak memiliki izin untuk menghapus user ini.', true);
+    return;
+  }
+
+  userBeingDeleted = user;
+  clearNotice();
+  clearDialogError(elements.deleteUserError);
+  elements.deleteUserMessage.textContent =
+    `Akun ${user.fullName} (${user.email}) akan dihapus permanen. Penghapusan dapat ditolak jika masih ada data yang terkait.`;
+  elements.deleteUserDialog.showModal();
+  elements.confirmDeleteUser.focus();
+}
+
 elements.dashboardTab.addEventListener('click', () => setView('dashboard'));
 elements.allTodosTab.addEventListener('click', () => setView('all-todos'));
 elements.logsTab.addEventListener('click', () => {
   setView('logs');
   loadLogPage().catch((error) => showNotice(error.message, true));
 });
-elements.addUserTab.addEventListener('click', () => setView('add-user'));
+elements.addUserTab.addEventListener('click', () => {
+  setView('add-user');
+  loadUsers().catch((error) => showNotice(error.message, true));
+});
+elements.showAddUserDialog.addEventListener('click', () => {
+  clearNotice();
+  clearDialogError(elements.addUserError);
+  elements.addUserDialog.showModal();
+  elements.newUserName.focus();
+});
+elements.cancelAddUser.addEventListener('click', () => elements.addUserDialog.close());
+elements.addUserDialog.addEventListener('close', () => {
+  clearDialogError(elements.addUserError);
+});
+elements.usersTable.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-user-action]');
+  if (!button) {
+    return;
+  }
+  if (button.dataset.userAction === 'edit') {
+    openEditUser(button.dataset.userId);
+  } else if (button.dataset.userAction === 'delete') {
+    openDeleteUser(button.dataset.userId);
+  }
+});
+elements.cancelEditUser.addEventListener('click', () => elements.editUserDialog.close());
+elements.editUserDialog.addEventListener('close', () => {
+  userBeingEdited = null;
+  elements.editUserForm.reset();
+  clearDialogError(elements.editUserError);
+  elements.editUserForm.classList.remove('hidden');
+});
+elements.cancelDeleteUser.addEventListener('click', () => elements.deleteUserDialog.close());
+elements.deleteUserDialog.addEventListener('close', () => {
+  userBeingDeleted = null;
+  elements.deleteUserMessage.textContent = '';
+  clearDialogError(elements.deleteUserError);
+});
 elements.viewAllFromDashboard.addEventListener('click', () => setView('all-todos'));
 
 elements.toggleCreateTodo.addEventListener('click', () => {
@@ -687,10 +941,58 @@ elements.newUserNik.addEventListener('input', () => {
   elements.newUserPassword.value = nik;
 });
 
+elements.editUserNik.addEventListener('input', () => {
+  elements.editUserNik.value = elements.editUserNik.value.toUpperCase();
+});
+
+elements.editUserForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  clearNotice();
+  clearDialogError(elements.editUserError);
+
+  const user = userBeingEdited;
+  if (!user) {
+    showDialogError(elements.editUserError, 'Pilih user yang akan diedit.');
+    return;
+  }
+
+  let updated = false;
+  try {
+    await withLoading(
+      () => window.todoApp.updateUser({
+        userId: user.id,
+        fullName: elements.editUserName.value.trim(),
+        nik: elements.editUserNik.value.trim().toUpperCase(),
+        email: elements.editUserEmail.value.trim(),
+        role: elements.editUserRole.value,
+      }),
+      'Menyimpan perubahan user...',
+    );
+    updated = true;
+    elements.editUserDialog.close();
+    if (user.id === currentState.user.id) {
+      await loadState();
+    }
+    await loadUsers();
+    toast('Informasi user berhasil diperbarui.');
+  } catch (error) {
+    if (updated) {
+      showNotice(
+        `Perubahan tersimpan, tetapi data halaman gagal dimuat ulang: ${error.message}`,
+        true,
+      );
+    } else {
+      showDialogError(elements.editUserError, error.message);
+    }
+  }
+});
+
 elements.addUserForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   clearNotice();
+  clearDialogError(elements.addUserError);
 
+  let created = false;
   try {
     await withLoading(async () => {
       await window.todoApp.createUser({
@@ -699,12 +1001,53 @@ elements.addUserForm.addEventListener('submit', async (event) => {
         email: elements.newUserEmail.value.trim(),
         role: elements.newUserRole.value,
       });
+      created = true;
+      elements.addUserDialog.close();
       elements.addUserForm.reset();
       await loadState();
     }, 'Membuat akun user...');
+    await loadUsers();
     toast('User berhasil dibuat. Bagikan password awal melalui jalur yang aman.');
   } catch (error) {
-    showNotice(error.message, true);
+    if (created) {
+      showNotice(
+        `User berhasil dibuat, tetapi data halaman gagal dimuat ulang: ${error.message}`,
+        true,
+      );
+    } else {
+      showDialogError(elements.addUserError, error.message);
+    }
+  }
+});
+
+elements.confirmDeleteUser.addEventListener('click', async () => {
+  clearNotice();
+  clearDialogError(elements.deleteUserError);
+  const user = userBeingDeleted;
+  if (!user) {
+    showDialogError(elements.deleteUserError, 'Pilih user yang akan dihapus.');
+    return;
+  }
+
+  let deleted = false;
+  try {
+    await withLoading(
+      () => window.todoApp.deleteUser(user.id),
+      'Menghapus user...',
+    );
+    deleted = true;
+    elements.deleteUserDialog.close();
+    await loadUsers();
+    toast('User berhasil dihapus.');
+  } catch (error) {
+    if (deleted) {
+      showNotice(
+        `User berhasil dihapus, tetapi daftar user gagal dimuat ulang: ${error.message}`,
+        true,
+      );
+    } else {
+      showDialogError(elements.deleteUserError, error.message);
+    }
   }
 });
 
@@ -729,6 +1072,18 @@ window.todoApp.onRecoveryStateChanged(async () => {
   } catch (error) {
     showNotice(error.message, true);
   }
+});
+
+window.todoApp.onChangePasswordRequested(() => {
+  if (!currentState?.user || currentState.passwordRecovery) {
+    showNotice('Silakan login untuk mengganti password.', true);
+    return;
+  }
+  clearNotice();
+  clearDialogError(elements.changeOwnPasswordError);
+  elements.changeOwnPasswordForm.reset();
+  elements.changeOwnPasswordDialog.showModal();
+  elements.ownNewPassword.focus();
 });
 
 refreshState().catch((error) => {

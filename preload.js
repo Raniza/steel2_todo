@@ -7,8 +7,12 @@ contextBridge.exposeInMainWorld('todoApp', {
     ipcRenderer.invoke('auth:request-password-reset', email),
   updateRecoveredPassword: (password) =>
     ipcRenderer.invoke('auth:update-recovered-password', password),
+  updatePassword: (password) => ipcRenderer.invoke('auth:update-password', password),
   getState: () => ipcRenderer.invoke('app:get-state'),
   createUser: (input) => ipcRenderer.invoke('users:create', input),
+  getUsers: () => ipcRenderer.invoke('users:list'),
+  updateUser: (input) => ipcRenderer.invoke('users:update', input),
+  deleteUser: (userId) => ipcRenderer.invoke('users:delete', userId),
   getTodosPage: (input) => ipcRenderer.invoke('todos:get-page', input),
   getLogsPage: (input) => ipcRenderer.invoke('logs:get-page', input),
   exitFullScreen: () => ipcRenderer.invoke('window:exit-fullscreen'),
@@ -19,6 +23,11 @@ contextBridge.exposeInMainWorld('todoApp', {
     const listener = () => callback();
     ipcRenderer.on('auth:recovery-state-changed', listener);
     return () => ipcRenderer.removeListener('auth:recovery-state-changed', listener);
+  },
+  onChangePasswordRequested: (callback) => {
+    const listener = () => callback();
+    ipcRenderer.on('auth:show-change-password', listener);
+    return () => ipcRenderer.removeListener('auth:show-change-password', listener);
   },
   onFullScreenChanged: (callback) => {
     const listener = (_event, isFullScreen) => callback(Boolean(isFullScreen));

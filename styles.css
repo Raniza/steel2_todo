@@ -104,7 +104,8 @@ h2 {
   margin: 64px auto;
 }
 
-.revision-dialog {
+.revision-dialog,
+.user-dialog {
   width: min(480px, calc(100vw - 32px));
   border: 1px solid #dfe6eb;
   border-radius: 14px;
@@ -113,11 +114,18 @@ h2 {
   padding: 24px;
 }
 
-.revision-dialog::backdrop {
+.user-dialog {
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+.revision-dialog::backdrop,
+.user-dialog::backdrop {
   background: #15212b80;
 }
 
-.revision-dialog .form-stack {
+.revision-dialog .form-stack,
+.user-dialog .form-stack {
   margin-top: 0;
 }
 

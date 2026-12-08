@@ -129,6 +129,28 @@
         </form>
       </dialog>
 
+      <dialog id="change-own-password-dialog" class="user-dialog">
+        <form id="change-own-password-form" class="form-stack">
+          <div>
+            <h2>Ganti password</h2>
+            <p class="muted">Password baru harus terdiri dari 8 sampai 72 karakter.</p>
+          </div>
+          <p id="change-own-password-error" class="notice notice-error hidden" role="alert"></p>
+          <label>
+            Password baru
+            <input id="own-new-password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required>
+          </label>
+          <label>
+            Ulangi password baru
+            <input id="own-confirm-password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required>
+          </label>
+          <div class="actions">
+            <button id="cancel-change-own-password" class="button button-quiet" type="button">Batal</button>
+            <button class="button button-primary" type="submit">Simpan password</button>
+          </div>
+        </form>
+      </dialog>
+
       <section id="app-panel" class="hidden">
         <nav class="app-nav" aria-label="Navigasi utama">
           <button id="dashboard-tab" class="nav-button active" type="button" aria-current="page">
@@ -141,7 +163,7 @@
             Log
           </button>
           <button id="add-user-tab" class="nav-button hidden" type="button">
-            Tambah user
+            User
           </button>
         </nav>
 
@@ -306,11 +328,24 @@
 
         <section id="add-user-view" class="hidden">
           <div class="view-heading">
-            <h2>Tambah user</h2>
-            <p class="muted">Buat akun baru dengan NIK sebagai username login.</p>
+            <div class="section-heading">
+              <div>
+                <h2>User</h2>
+                <p class="muted">Kelola akun pengguna.</p>
+              </div>
+              <button id="show-add-user-dialog" class="button button-primary" type="button">
+                Tambah user
+              </button>
+            </div>
           </div>
-          <section class="panel create-panel">
+          <div id="users-table" class="table-container"></div>
+          <dialog id="add-user-dialog" class="user-dialog">
             <form id="add-user-form" class="form-stack">
+              <div>
+                <h2>Tambah user</h2>
+                <p class="muted">Buat akun baru dengan NIK sebagai username login.</p>
+              </div>
+              <p id="add-user-error" class="notice notice-error hidden" role="alert"></p>
               <label>
                 Nama lengkap
                 <input id="new-user-name" type="text" maxlength="160" autocomplete="name" required>
@@ -334,9 +369,54 @@
               <p class="muted">
                 Akun langsung aktif. Sampaikan password awal kepada user melalui jalur yang aman.
               </p>
-              <button class="button button-primary" type="submit">Buat user</button>
+              <div class="actions">
+                <button id="cancel-add-user" class="button button-quiet" type="button">Batal</button>
+                <button class="button button-primary" type="submit">Buat user</button>
+              </div>
             </form>
-          </section>
+          </dialog>
+          <dialog id="edit-user-dialog" class="user-dialog">
+            <form id="edit-user-form" class="form-stack">
+              <div>
+                <h2>Edit user</h2>
+                <p class="muted">Perbarui informasi akun pengguna.</p>
+              </div>
+              <p id="edit-user-error" class="notice notice-error hidden" role="alert"></p>
+              <label>
+                Nama lengkap
+                <input id="edit-user-name" type="text" maxlength="160" autocomplete="name" required>
+              </label>
+              <label>
+                NIK
+                <input id="edit-user-nik" type="text" minlength="8" maxlength="64" autocapitalize="characters" required>
+              </label>
+              <label>
+                Email untuk pemulihan password
+                <input id="edit-user-email" type="email" autocomplete="email" required>
+              </label>
+              <label>
+                Role
+                <select id="edit-user-role" required></select>
+              </label>
+              <div class="actions">
+                <button id="cancel-edit-user" class="button button-quiet" type="button">Batal</button>
+                <button class="button button-primary" type="submit">Simpan perubahan</button>
+              </div>
+            </form>
+          </dialog>
+          <dialog id="delete-user-dialog" class="user-dialog">
+            <div class="form-stack">
+              <div>
+                <h2>Hapus user</h2>
+                <p id="delete-user-message" class="muted"></p>
+                <p id="delete-user-error" class="notice notice-error hidden" role="alert"></p>
+              </div>
+              <div class="actions">
+                <button id="cancel-delete-user" class="button button-quiet" type="button">Batal</button>
+                <button id="confirm-delete-user" class="button button-primary" type="button">Hapus user</button>
+              </div>
+            </div>
+          </dialog>
         </section>
       </section>
     </main>

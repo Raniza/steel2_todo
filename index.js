@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, safeStorage } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage } = require('electron');
 const { createClient } = require('@supabase/supabase-js');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -8,6 +8,7 @@ let supabase;
 let mainWindow;
 let recoveryReady = false;
 let recoveryError = null;
+let changePasswordMenuItem = null;
 const appProtocol = 'steel2todo';
 const pendingAuthUrls = [];
 
@@ -205,6 +206,14 @@ function registerIpcHandlers() {
     throw error;
   }
 
+  async function manageUsers(input) {
+    const session = await getSession();
+    if (!session) {
+      throw new Error('Silakan login kembali.');
+    }
+    return invokeFunction('manage-user', input);
+  }
+
   ipcMain.handle('auth:sign-in-with-nik', async (_event, credentials) => {
     const nik = String(credentials?.nik || '').trim().toUpperCase();
     const password = String(credentials?.password || '');
@@ -246,6 +255,30 @@ function registerIpcHandlers() {
     const result = await invokeFunction('create-user', input);
     if (!result?.created) {
       throw new Error('User tidak berhasil dibuat.');
+    }
+    return result;
+  });
+
+  ipcMain.handle('users:list', async () => {
+    const result = await manageUsers({ action: 'list' });
+    if (!Array.isArray(result?.users)) {
+      throw new Error('Daftar user tidak berhasil dimuat.');
+    }
+    return result;
+  });
+
+  ipcMain.handle('users:update', async (_event, input) => {
+    const result = await manageUsers({ ...input, action: 'update' });
+    if (!result?.updated) {
+      throw new Error('Informasi user tidak berhasil diperbarui.');
+    }
+    return result;
+  });
+
+  ipcMain.handle('users:delete', async (_event, userId) => {
+    const result = await manageUsers({ action: 'delete', userId });
+    if (!result?.deleted) {
+      throw new Error('User tidak berhasil dihapus.');
     }
     return result;
   });
@@ -298,6 +331,29 @@ function registerIpcHandlers() {
 
     recoveryReady = false;
     recoveryError = null;
+    setChangePasswordMenuEnabled(await getSession());
+    return { updated: true };
+  });
+
+  ipcMain.handle('auth:update-password', async (_event, passwordInput) => {
+    if (recoveryReady) {
+      throw new Error('Gunakan formulir reset password untuk sesi pemulihan ini.');
+    }
+
+    const session = await getSession();
+    if (!session) {
+      throw new Error('Silakan login untuk mengganti password.');
+    }
+
+    const password = String(passwordInput || '');
+    if (password.length < 8 || password.length > 72) {
+      throw new Error('Password baru harus terdiri dari 8 sampai 72 karakter.');
+    }
+
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) {
+      throw error;
+    }
     return { updated: true };
   });
 
@@ -643,6 +699,82 @@ function registerIpcHandlers() {
 
 }
 
+function setChangePasswordMenuEnabled(session) {
+  if (changePasswordMenuItem) {
+    changePasswordMenuItem.enabled = Boolean(session) && !recoveryReady;
+  }
+}
+
+function createApplicationMenu() {
+  const menu = Menu.buildFromTemplate([
+    {
+      label: 'File',
+      submenu: [
+        { role: 'close' },
+        { type: 'separator' },
+        { role: 'quit' },
+      ],
+    },
+    {
+      label: 'Edit',
+      submenu: [
+        {
+          id: 'change-active-password',
+          label: 'Ganti password',
+          enabled: false,
+          click: async () => {
+            try {
+              const session = await getSession();
+              if (!session || recoveryReady) {
+                return;
+              }
+              if (mainWindow && !mainWindow.isDestroyed()) {
+                mainWindow.webContents.send('auth:show-change-password');
+              }
+            } catch (error) {
+              if (mainWindow && !mainWindow.isDestroyed()) {
+                dialog.showErrorBox('Ganti password', error.message);
+              }
+            }
+          },
+        },
+        { type: 'separator' },
+        { role: 'undo' },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'delete' },
+        { role: 'selectAll' },
+      ],
+    },
+    {
+      label: 'View',
+      submenu: [
+        { role: 'reload' },
+        { role: 'forceReload' },
+        { role: 'toggleDevTools' },
+        { type: 'separator' },
+        { role: 'resetZoom' },
+        { role: 'zoomIn' },
+        { role: 'zoomOut' },
+        { type: 'separator' },
+        { role: 'togglefullscreen' },
+      ],
+    },
+    {
+      label: 'Window',
+      submenu: [
+        { role: 'minimize' },
+        { role: 'close' },
+      ],
+    },
+  ]);
+  Menu.setApplicationMenu(menu);
+  changePasswordMenuItem = menu.getMenuItemById('change-active-password');
+}
+
 async function handleAuthCallback(rawUrl) {
   try {
     const callbackUrl = new URL(rawUrl);
@@ -679,6 +811,7 @@ async function handleAuthCallback(rawUrl) {
 
     recoveryReady = true;
     recoveryError = null;
+    setChangePasswordMenuEnabled(null);
   } catch (error) {
     recoveryReady = false;
     recoveryError = error.message;
@@ -786,6 +919,10 @@ if (!hasSingleInstanceLock) {
         },
       });
 
+      createApplicationMenu();
+      supabase.auth.onAuthStateChange((_event, session) => {
+        setChangePasswordMenuEnabled(session);
+      });
       registerIpcHandlers();
       createWindow();
       for (const callbackUrl of pendingAuthUrls.splice(0)) {
