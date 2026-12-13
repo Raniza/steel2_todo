@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('todoApp', {
   getUsers: () => ipcRenderer.invoke('users:list'),
   updateUser: (input) => ipcRenderer.invoke('users:update', input),
   deleteUser: (userId) => ipcRenderer.invoke('users:delete', userId),
+  createShop: (input) => ipcRenderer.invoke('shops:create', input),
+  updateShop: (input) => ipcRenderer.invoke('shops:update', input),
   getTodosPage: (input) => ipcRenderer.invoke('todos:get-page', input),
   getLogsPage: (input) => ipcRenderer.invoke('logs:get-page', input),
   exitFullScreen: () => ipcRenderer.invoke('window:exit-fullscreen'),

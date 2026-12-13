@@ -256,6 +256,17 @@ textarea:focus {
   opacity: 0.6;
 }
 
+.button-spinner {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid #ffffff80;
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.75s linear infinite;
+  vertical-align: middle;
+}
+
 .button-primary {
   background: #147d69;
   color: #fff;
@@ -555,10 +566,14 @@ textarea:focus {
 
 .filter-panel {
   display: grid;
-  grid-template-columns: minmax(170px, 1fr) minmax(170px, 1fr) minmax(390px, 2fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: start;
   gap: 16px;
   margin-bottom: 16px;
+}
+
+.filter-panel.no-assignee {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .filter-panel label {
@@ -570,8 +585,9 @@ textarea:focus {
   padding-bottom: 10px;
 }
 
-.filter-panel > label#assignee-filter-field.hidden + .date-range-filter {
-  grid-column: 2 / -1;
+.filter-panel > .date-range-filter,
+.filter-panel.no-assignee > .date-range-filter {
+  grid-column: 1 / -1;
 }
 
 .filter-panel > .staff-filter-note {
@@ -748,6 +764,18 @@ textarea:focus {
   color: #273744;
 }
 
+.shop-tag {
+  border: 1px solid #d5ebe4;
+  border-radius: 999px;
+  background: #eff8f5;
+  color: #176b58;
+  padding: 4px 10px;
+}
+
+.shop-tag strong {
+  color: #176b58;
+}
+
 .todo-footer {
   flex-wrap: wrap;
   border-top: 1px solid #edf1f3;
@@ -886,12 +914,17 @@ textarea:focus {
     grid-template-columns: 1fr;
   }
 
-  .filter-panel > label#assignee-filter-field.hidden + .date-range-filter {
+  .filter-panel.no-assignee {
+    grid-template-columns: 1fr;
+  }
+
+  .filter-panel > .date-range-filter,
+  .filter-panel.no-assignee > .date-range-filter {
     grid-column: auto;
   }
 
   .date-range-filter {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1fr;
   }
 
   .date-range-filter button,

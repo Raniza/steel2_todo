@@ -1,5 +1,11 @@
 # Steel2 Todo
 
+## Menambahkan shop pada todo
+
+Jalankan `supabase\sql\add_shops.sql` melalui Supabase SQL Editor sebelum menggunakan fitur shop. Skrip ini membuat tabel `shops`, menambahkan relasi opsional `todos.shop_id`, dan mengatur akses baca untuk pengguna login serta akses tambah/edit untuk manager dan supervisor. Todo lama tetap tersimpan tanpa shop; todo baru harus memilih shop.
+
+Setelah SQL berhasil dijalankan, buka kembali aplikasi. Manager dan supervisor dapat menambah atau mengedit shop dari menu **Shop**. Shop dapat dipilih saat membuat todo dan digunakan sebagai filter daftar todo.
+
 ## Membuat aplikasi portable Windows dengan PowerShell
 
 Langkah berikut menyalin runtime Electron yang sudah terpasang dan file aplikasi ke folder `release\Steel2Todo`. Cara ini tidak membutuhkan `electron-builder` dan menghasilkan folder portable, bukan installer atau satu file `.exe` mandiri.

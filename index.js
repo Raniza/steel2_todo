@@ -175,6 +175,18 @@ function canManageTodos(profile) {
   return profile.role === 'manager' || profile.role === 'supervisor';
 }
 
+function normalizeShopName(input) {
+  const name = String(input || '').trim();
+  if (!name || name.length > 120) {
+    throw new Error('Nama shop wajib diisi dan maksimal 120 karakter.');
+  }
+  return name;
+}
+
+function isValidUuid(value) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
 function registerIpcHandlers() {
   async function invokeFunction(name, body) {
     const { data, error } = await supabase.functions.invoke(name, { body });
@@ -283,6 +295,67 @@ function registerIpcHandlers() {
     return result;
   });
 
+  ipcMain.handle('shops:create', async (_event, input) => {
+    const session = await getSession();
+    if (!session) {
+      throw new Error('Silakan login kembali.');
+    }
+
+    const profile = await getProfile(session.user.id);
+    if (!canManageTodos(profile)) {
+      throw new Error('Hanya manager atau supervisor yang dapat mengelola shop.');
+    }
+
+    const name = normalizeShopName(input?.name);
+    const { data, error } = await supabase
+      .from('shops')
+      .insert({ name })
+      .select('id, name, created_at')
+      .single();
+    if (error?.code === '23505') {
+      throw new Error('Nama shop tersebut sudah terdaftar.');
+    }
+    if (error) {
+      throw error;
+    }
+    return { shop: data };
+  });
+
+  ipcMain.handle('shops:update', async (_event, input) => {
+    const session = await getSession();
+    if (!session) {
+      throw new Error('Silakan login kembali.');
+    }
+
+    const profile = await getProfile(session.user.id);
+    if (!canManageTodos(profile)) {
+      throw new Error('Hanya manager atau supervisor yang dapat mengelola shop.');
+    }
+
+    const shopId = String(input?.shopId || '');
+    if (!isValidUuid(shopId)) {
+      throw new Error('Shop yang dipilih tidak valid.');
+    }
+
+    const name = normalizeShopName(input?.name);
+    const { data, error } = await supabase
+      .from('shops')
+      .update({ name })
+      .eq('id', shopId)
+      .select('id, name, created_at')
+      .maybeSingle();
+    if (error?.code === '23505') {
+      throw new Error('Nama shop tersebut sudah terdaftar.');
+    }
+    if (error) {
+      throw error;
+    }
+    if (!data) {
+      throw new Error('Shop tidak ditemukan atau tidak dapat diperbarui.');
+    }
+    return { shop: data };
+  });
+
   ipcMain.handle('window:exit-fullscreen', () => {
     if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isFullScreen()) {
       mainWindow.setFullScreen(false);
@@ -364,6 +437,7 @@ function registerIpcHandlers() {
         profile: null,
         todos: [],
         staff: [],
+        shops: [],
         passwordRecovery: recoveryReady,
         recoveryError,
       };
@@ -376,6 +450,7 @@ function registerIpcHandlers() {
         profile: null,
         todos: [],
         staff: [],
+        shops: [],
         passwordRecovery: false,
         recoveryError,
       };
@@ -385,12 +460,21 @@ function registerIpcHandlers() {
     const { data: todos, error: todosError } = await supabase
       .from('todos')
       .select(
-        'id, title, description, created_by, assigned_to, status, original_due_date, recovery_date, actual_date, created_at',
+        'id, title, description, created_by, assigned_to, shop_id, status, original_due_date, recovery_date, actual_date, created_at',
       )
       .order('created_at', { ascending: false });
 
     if (todosError) {
       throw todosError;
+    }
+
+    const { data: shops, error: shopsError } = await supabase
+      .from('shops')
+      .select('id, name, created_at')
+      .order('name');
+
+    if (shopsError) {
+      throw shopsError;
     }
 
     let staff = [];
@@ -412,6 +496,7 @@ function registerIpcHandlers() {
       profile,
       todos,
       staff,
+      shops,
       passwordRecovery: false,
       recoveryError: null,
     };
@@ -457,17 +542,26 @@ function registerIpcHandlers() {
       throw new Error('Filter penanggung jawab tidak valid.');
     }
 
+    const requestedShopId = String(input?.shopId || 'all');
+    const shopId = requestedShopId === 'all' ? null : requestedShopId;
+    if (shopId && !isValidUuid(shopId)) {
+      throw new Error('Filter shop tidak valid.');
+    }
+
     const cursor = getPageCursor(input?.cursor);
     const pageSize = getPageSize(input);
     const today = getLocalDate();
     let query = supabase
       .from('todos')
       .select(
-        'id, title, description, created_by, assigned_to, status, original_due_date, recovery_date, actual_date, created_at',
+        'id, title, description, created_by, assigned_to, shop_id, status, original_due_date, recovery_date, actual_date, created_at',
       );
 
     if (assignedTo) {
       query = query.eq('assigned_to', assignedTo);
+    }
+    if (shopId) {
+      query = query.eq('shop_id', shopId);
     }
 
     if (statusFilter === 'close') {
@@ -577,9 +671,13 @@ function registerIpcHandlers() {
     const title = String(input?.title || '').trim();
     const originalDueDate = String(input?.originalDueDate || '');
     const description = String(input?.description || '').trim();
+    const shopId = String(input?.shopId || '');
 
     if (!title || !originalDueDate) {
       throw new Error('Judul dan original due date wajib diisi.');
+    }
+    if (!isValidUuid(shopId)) {
+      throw new Error('Pilih shop untuk todo ini.');
     }
 
     const isManager = profile.role === 'manager' || profile.role === 'supervisor';
@@ -596,6 +694,7 @@ function registerIpcHandlers() {
       description: description || null,
       created_by: session.user.id,
       assigned_to: assignedTo,
+      shop_id: shopId,
       original_due_date: originalDueDate,
     });
 

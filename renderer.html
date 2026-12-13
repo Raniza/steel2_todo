@@ -159,6 +159,9 @@
           <button id="all-todos-tab" class="nav-button" type="button">
             Semua todo
           </button>
+          <button id="shops-tab" class="nav-button hidden" type="button">
+            Shop
+          </button>
           <button id="logs-tab" class="nav-button" type="button">
             Log
           </button>
@@ -166,6 +169,27 @@
             User
           </button>
         </nav>
+
+        <dialog id="shop-dialog" class="user-dialog">
+          <form id="shop-form" class="form-stack">
+            <div>
+              <h2 id="shop-dialog-title">Tambah shop</h2>
+              <p class="muted">Nama shop dapat dipakai untuk mengelompokkan todo.</p>
+            </div>
+            <p id="shop-error" class="notice notice-error hidden" role="alert"></p>
+            <label>
+              Nama shop
+              <input id="shop-name" type="text" maxlength="120" required>
+            </label>
+            <div class="actions">
+              <button id="cancel-shop" class="button button-quiet" type="button">Batal</button>
+              <button id="save-shop" class="button button-primary" type="submit">
+                <span id="shop-save-spinner" class="button-spinner hidden" aria-hidden="true"></span>
+                <span id="shop-save-label">Simpan shop</span>
+              </button>
+            </div>
+          </form>
+        </dialog>
 
         <section id="dashboard-view">
           <div class="view-heading">
@@ -254,6 +278,11 @@
                 Deskripsi
                 <textarea id="todo-description" rows="2"></textarea>
               </label>
+              <label>
+                Shop
+                <select id="todo-shop" required></select>
+              </label>
+              <p id="todo-shop-note" class="muted hidden"></p>
               <div class="form-row">
                 <label>
                   Original due date
@@ -267,7 +296,7 @@
               <button class="button button-primary" type="submit">Simpan todo</button>
             </form>
           </section>
-          <section class="panel filter-panel">
+          <section id="todo-filter-panel" class="panel filter-panel">
             <label>
               Status
               <select id="todo-status-filter">
@@ -280,6 +309,10 @@
             <label id="assignee-filter-field">
               Filter penanggung jawab
               <select id="assignee-filter"></select>
+            </label>
+            <label>
+              Shop
+              <select id="shop-filter"></select>
             </label>
             <div class="date-range-filter">
               <label>
@@ -324,6 +357,19 @@
               <button id="logs-next-page" class="button button-quiet" type="button">Berikutnya</button>
             </div>
           </div>
+        </section>
+
+        <section id="shops-view" class="hidden">
+          <div class="section-heading">
+            <div>
+              <h2>Shop</h2>
+              <p class="muted">Kelola shop untuk pengelompokan todo.</p>
+            </div>
+            <button id="show-add-shop" class="button button-primary" type="button">
+              Tambah shop
+            </button>
+          </div>
+          <div id="shops-table" class="table-container"></div>
         </section>
 
         <section id="add-user-view" class="hidden">

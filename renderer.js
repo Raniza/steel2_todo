@@ -71,6 +71,20 @@ const elements = {
   reviseDueDateInput: document.querySelector('#revise-due-date-input'),
   reviseDueDateReason: document.querySelector('#revise-due-date-reason'),
   signOut: document.querySelector('#sign-out'),
+  cancelShop: document.querySelector('#cancel-shop'),
+  saveShop: document.querySelector('#save-shop'),
+  shopDialog: document.querySelector('#shop-dialog'),
+  shopDialogTitle: document.querySelector('#shop-dialog-title'),
+  shopError: document.querySelector('#shop-error'),
+  shopFilter: document.querySelector('#shop-filter'),
+  shopForm: document.querySelector('#shop-form'),
+  shopName: document.querySelector('#shop-name'),
+  shopSaveLabel: document.querySelector('#shop-save-label'),
+  shopSaveSpinner: document.querySelector('#shop-save-spinner'),
+  shopsTab: document.querySelector('#shops-tab'),
+  shopsTable: document.querySelector('#shops-table'),
+  shopsView: document.querySelector('#shops-view'),
+  showAddShop: document.querySelector('#show-add-shop'),
   showResetRequest: document.querySelector('#show-reset-request'),
   showAddUserDialog: document.querySelector('#show-add-user-dialog'),
   usersTable: document.querySelector('#users-table'),
@@ -88,10 +102,13 @@ const elements = {
   todoDescription: document.querySelector('#todo-description'),
   todoDueDate: document.querySelector('#todo-due-date'),
   todoForm: document.querySelector('#todo-form'),
+  todoFilterPanel: document.querySelector('#todo-filter-panel'),
   todoNextPage: document.querySelector('#todo-next-page'),
   todoPageInfo: document.querySelector('#todo-page-info'),
   todoPreviousPage: document.querySelector('#todo-previous-page'),
   todoStatusFilter: document.querySelector('#todo-status-filter'),
+  todoShop: document.querySelector('#todo-shop'),
+  todoShopNote: document.querySelector('#todo-shop-note'),
   todoTitle: document.querySelector('#todo-title'),
   toggleCreateTodo: document.querySelector('#toggle-create-todo'),
   viewAllFromDashboard: document.querySelector('#view-all-from-dashboard'),
@@ -103,9 +120,11 @@ let userLoadRevision = 0;
 let todoBeingRevised = null;
 let userBeingEdited = null;
 let userBeingDeleted = null;
+let shopBeingEdited = null;
 let managedUsers = [];
 let currentView = 'dashboard';
 let assigneeFilter = 'all';
+let shopFilter = 'all';
 let todoStatusFilter = 'last-year';
 let todoDateFrom = '';
 let todoDateTo = '';
@@ -283,6 +302,7 @@ async function loadUsers() {
 
 function renderAssigneeControls() {
   const canFilterAssignees = isManagerOrSupervisor();
+  elements.todoFilterPanel.classList.toggle('no-assignee', !canFilterAssignees);
   elements.assigneeField.classList.toggle('hidden', !canFilterAssignees);
   elements.assigneeFilterField.classList.toggle('hidden', !canFilterAssignees);
   elements.staffFilterNote.classList.toggle('hidden', canFilterAssignees);
@@ -305,6 +325,99 @@ function renderAssigneeControls() {
   elements.todoStatusFilter.value = todoStatusFilter;
 }
 
+function renderShopControls() {
+  const shops = currentState?.shops || [];
+  if (!shops.some((shop) => shop.id === shopFilter)) {
+    shopFilter = 'all';
+  }
+
+  elements.shopFilter.replaceChildren();
+  addSelectOption(elements.shopFilter, 'all', 'Semua shop');
+  for (const shop of shops) {
+    addSelectOption(elements.shopFilter, shop.id, shop.name);
+  }
+  elements.shopFilter.value = shopFilter;
+
+  const selectedTodoShop = elements.todoShop.value;
+  elements.todoShop.replaceChildren();
+  addSelectOption(
+    elements.todoShop,
+    '',
+    shops.length ? 'Pilih shop' : 'Belum ada shop',
+  );
+  for (const shop of shops) {
+    addSelectOption(elements.todoShop, shop.id, shop.name);
+  }
+  elements.todoShop.value = shops.some((shop) => shop.id === selectedTodoShop)
+    ? selectedTodoShop
+    : '';
+  elements.todoShop.disabled = shops.length === 0;
+  elements.todoForm.querySelector('button[type="submit"]').disabled = shops.length === 0;
+  elements.todoShopNote.classList.toggle('hidden', shops.length > 0);
+  elements.todoShopNote.textContent = isManagerOrSupervisor()
+    ? 'Tambahkan shop melalui menu Shop terlebih dahulu.'
+    : 'Hubungi manager atau supervisor untuk menambahkan shop.';
+}
+
+function renderShops() {
+  const shops = currentState?.shops || [];
+  elements.shopsTable.replaceChildren();
+  if (shops.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent = 'Belum ada shop. Tambahkan shop untuk mulai mengelompokkan todo.';
+    elements.shopsTable.append(empty);
+    return;
+  }
+
+  const table = document.createElement('table');
+  table.className = 'data-table';
+  const header = document.createElement('thead');
+  const headerRow = document.createElement('tr');
+  for (const column of ['Nama shop', 'Jumlah todo', 'Dibuat', 'Action']) {
+    const cell = document.createElement('th');
+    cell.scope = 'col';
+    cell.textContent = column;
+    headerRow.append(cell);
+  }
+  header.append(headerRow);
+
+  const body = document.createElement('tbody');
+  for (const shop of shops) {
+    const row = document.createElement('tr');
+    const nameCell = document.createElement('td');
+    nameCell.textContent = shop.name;
+    row.append(nameCell);
+
+    const todoCount = (currentState?.todos || [])
+      .filter((todo) => todo.shop_id === shop.id)
+      .length;
+    const countCell = document.createElement('td');
+    countCell.textContent = String(todoCount);
+    row.append(countCell);
+
+    const createdCell = document.createElement('td');
+    createdCell.textContent = shop.created_at
+      ? new Date(shop.created_at).toLocaleDateString('id-ID')
+      : '—';
+    row.append(createdCell);
+
+    const actionCell = document.createElement('td');
+    const editButton = document.createElement('button');
+    editButton.className = 'button button-small';
+    editButton.type = 'button';
+    editButton.textContent = 'Edit';
+    editButton.dataset.shopAction = 'edit';
+    editButton.dataset.shopId = shop.id;
+    actionCell.append(editButton);
+    row.append(actionCell);
+    body.append(row);
+  }
+
+  table.append(header, body);
+  elements.shopsTable.append(table);
+}
+
 function renderTodoLists() {
   const todos = currentState?.todos || [];
   window.Steel2Todo.todoList.render(
@@ -312,7 +425,9 @@ function renderTodoLists() {
     todos.slice(0, 5),
     {
       emptyMessage: 'Belum ada todo untuk ditampilkan.',
+      shopNames: new Map((currentState?.shops || []).map((shop) => [shop.id, shop.name])),
       showActions: false,
+      showShop: true,
       showRevisionAction: true,
       canChangeTodo: (todo) => isManagerOrSupervisor() ||
         todo.assigned_to === currentState?.profile?.id,
@@ -332,11 +447,13 @@ function renderTodoPage() {
     todoPageData,
     {
       assigneeNames: buildAssigneeNames(),
+      shopNames: new Map((currentState?.shops || []).map((shop) => [shop.id, shop.name])),
       canChangeTodo: (todo) => isManagerOrSupervisor() ||
         todo.assigned_to === currentState?.profile?.id,
       onRevise: reviseDueDate,
       onStatusChange: updateStatus,
       showAssignee: isManagerOrSupervisor(),
+      showShop: true,
     },
   );
 }
@@ -349,6 +466,7 @@ async function loadTodoPage(showLoading = true) {
   const operation = () => window.todoApp.getTodosPage({
     statusFilter: todoStatusFilter,
     assignedTo: assigneeFilter,
+    shopId: shopFilter,
     dueDateFrom: todoDateFrom,
     dueDateTo: todoDateTo,
     cursor: todoPageCursors[todoPageIndex],
@@ -404,7 +522,11 @@ function renderState() {
   const isLoggedIn = Boolean(currentState?.user);
   const isRecovery = Boolean(currentState?.passwordRecovery);
   const canManageUsers = isLoggedIn && !isRecovery && isManagerOrSupervisor();
+  const canManageShops = isLoggedIn && !isRecovery && isManagerOrSupervisor();
   if (currentView === 'add-user' && !canManageUsers) {
+    currentView = 'dashboard';
+  }
+  if (currentView === 'shops' && !canManageShops) {
     currentView = 'dashboard';
   }
 
@@ -414,7 +536,9 @@ function renderState() {
   elements.appNavigation.classList.toggle('hidden', !isLoggedIn || isRecovery);
   elements.account.classList.toggle('hidden', !isLoggedIn || isRecovery);
   elements.addUserTab.classList.toggle('hidden', !canManageUsers);
+  elements.shopsTab.classList.toggle('hidden', !canManageShops);
   elements.addUserView.classList.toggle('hidden', currentView !== 'add-user' || !canManageUsers);
+  elements.shopsView.classList.toggle('hidden', currentView !== 'shops' || !canManageShops);
 
   if (!isLoggedIn || isRecovery) {
     return;
@@ -425,6 +549,7 @@ function renderState() {
   elements.accountRole.textContent = profile.role;
   elements.dashboardTab.classList.toggle('active', currentView === 'dashboard');
   elements.allTodosTab.classList.toggle('active', currentView === 'all-todos');
+  elements.shopsTab.classList.toggle('active', currentView === 'shops' && canManageShops);
   elements.logsTab.classList.toggle('active', currentView === 'logs');
   elements.addUserTab.classList.toggle('active', currentView === 'add-user' && canManageUsers);
   elements.dashboardTab.setAttribute(
@@ -434,6 +559,10 @@ function renderState() {
   elements.allTodosTab.setAttribute(
     'aria-current',
     currentView === 'all-todos' ? 'page' : 'false',
+  );
+  elements.shopsTab.setAttribute(
+    'aria-current',
+    currentView === 'shops' && canManageShops ? 'page' : 'false',
   );
   elements.logsTab.setAttribute('aria-current', currentView === 'logs' ? 'page' : 'false');
   elements.addUserTab.setAttribute(
@@ -446,6 +575,8 @@ function renderState() {
 
   renderUserRoleOptions();
   renderAssigneeControls();
+  renderShopControls();
+  renderShops();
   window.Steel2Todo.dashboard.renderStats(elements.statsGrid, todos);
   window.Steel2Todo.dashboard.renderCharts(todos, {
     deadlineChart: elements.deadlineChart,
@@ -638,10 +769,39 @@ function setView(view) {
     showNotice('Hanya manager atau supervisor yang dapat mengakses menu tambah user.', true);
     return;
   }
+  if (view === 'shops' && !isManagerOrSupervisor()) {
+    showNotice('Hanya manager atau supervisor yang dapat mengelola shop.', true);
+    return;
+  }
 
   clearNotice();
   currentView = view;
   renderState();
+}
+
+function openShopDialog(shop = null) {
+  if (!isManagerOrSupervisor()) {
+    showNotice('Hanya manager atau supervisor yang dapat mengelola shop.', true);
+    return;
+  }
+
+  shopBeingEdited = shop;
+  elements.shopDialogTitle.textContent = shop ? 'Edit shop' : 'Tambah shop';
+  elements.shopSaveLabel.textContent = shop ? 'Simpan perubahan' : 'Simpan shop';
+  elements.shopName.value = shop?.name || '';
+  clearDialogError(elements.shopError);
+  clearNotice();
+  elements.shopDialog.showModal();
+  elements.shopName.focus();
+}
+
+function openEditShop(shopId) {
+  const shop = (currentState?.shops || []).find((item) => item.id === shopId);
+  if (!shop) {
+    showNotice('Shop tidak ditemukan.', true);
+    return;
+  }
+  openShopDialog(shop);
 }
 
 function openEditUser(userId) {
@@ -685,6 +845,7 @@ function openDeleteUser(userId) {
 
 elements.dashboardTab.addEventListener('click', () => setView('dashboard'));
 elements.allTodosTab.addEventListener('click', () => setView('all-todos'));
+elements.shopsTab.addEventListener('click', () => setView('shops'));
 elements.logsTab.addEventListener('click', () => {
   setView('logs');
   loadLogPage().catch((error) => showNotice(error.message, true));
@@ -727,6 +888,69 @@ elements.deleteUserDialog.addEventListener('close', () => {
   elements.deleteUserMessage.textContent = '';
   clearDialogError(elements.deleteUserError);
 });
+elements.showAddShop.addEventListener('click', () => openShopDialog());
+elements.cancelShop.addEventListener('click', () => elements.shopDialog.close());
+elements.shopDialog.addEventListener('close', () => {
+  shopBeingEdited = null;
+  elements.shopForm.reset();
+  clearDialogError(elements.shopError);
+});
+elements.shopDialog.addEventListener('cancel', (event) => {
+  if (elements.shopForm.getAttribute('aria-busy') === 'true') {
+    event.preventDefault();
+  }
+});
+elements.shopForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (elements.shopForm.getAttribute('aria-busy') === 'true') {
+    return;
+  }
+  clearDialogError(elements.shopError);
+  const isEdit = Boolean(shopBeingEdited);
+  elements.shopForm.setAttribute('aria-busy', 'true');
+  elements.shopName.disabled = true;
+  elements.cancelShop.disabled = true;
+  elements.saveShop.disabled = true;
+  elements.shopSaveSpinner.classList.remove('hidden');
+  elements.shopSaveLabel.textContent = 'Menyimpan...';
+
+  try {
+    await withLoading(async () => {
+      if (shopBeingEdited) {
+        await window.todoApp.updateShop({
+          shopId: shopBeingEdited.id,
+          name: elements.shopName.value,
+        });
+      } else {
+        await window.todoApp.createShop({ name: elements.shopName.value });
+      }
+    }, 'Menyimpan shop...');
+    elements.shopDialog.close();
+    await loadState();
+    toast(isEdit ? 'Shop berhasil diperbarui.' : 'Shop berhasil ditambahkan.');
+  } catch (error) {
+    if (elements.shopDialog.open) {
+      showDialogError(elements.shopError, error.message);
+    } else {
+      showNotice(error.message, true);
+    }
+  } finally {
+    elements.shopForm.removeAttribute('aria-busy');
+    elements.shopName.disabled = false;
+    elements.cancelShop.disabled = false;
+    elements.saveShop.disabled = false;
+    elements.shopSaveSpinner.classList.add('hidden');
+    elements.shopSaveLabel.textContent = shopBeingEdited
+      ? 'Simpan perubahan'
+      : 'Simpan shop';
+  }
+});
+elements.shopsTable.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-shop-action]');
+  if (button?.dataset.shopAction === 'edit') {
+    openEditShop(button.dataset.shopId);
+  }
+});
 elements.viewAllFromDashboard.addEventListener('click', () => setView('all-todos'));
 
 elements.toggleCreateTodo.addEventListener('click', () => {
@@ -740,6 +964,12 @@ elements.toggleCreateTodo.addEventListener('click', () => {
 
 elements.assigneeFilter.addEventListener('change', () => {
   assigneeFilter = elements.assigneeFilter.value;
+  resetTodoPagination();
+  loadTodoPage().catch((error) => showNotice(error.message, true));
+});
+
+elements.shopFilter.addEventListener('change', () => {
+  shopFilter = elements.shopFilter.value;
   resetTodoPagination();
   loadTodoPage().catch((error) => showNotice(error.message, true));
 });
@@ -920,6 +1150,7 @@ elements.todoForm.addEventListener('submit', async (event) => {
         description: elements.todoDescription.value,
         originalDueDate: elements.todoDueDate.value,
         assignedTo: elements.todoAssignee.value,
+        shopId: elements.todoShop.value,
       });
 
       currentView = 'all-todos';

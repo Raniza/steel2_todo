@@ -7,10 +7,12 @@ window.Steel2Todo.todoList = {
       emptyMessage = 'Belum ada todo.',
       onRevise,
       onStatusChange,
+      shopNames = new Map(),
       showActions = true,
       showRevisionAction = false,
       canChangeTodo = () => true,
       showAssignee = false,
+      showShop = false,
     } = options;
     const statusLabels = {
       open: 'Terbuka',
@@ -54,6 +56,9 @@ window.Steel2Todo.todoList = {
 
       const dates = document.createElement('div');
       dates.className = 'dates';
+      if (showShop) {
+        addDateItem(dates, 'Shop', shopNames.get(todo.shop_id) || '—', 'shop-tag');
+      }
       addDateItem(dates, 'Original', todo.original_due_date);
       addDateItem(dates, 'Recovery', todo.recovery_date || todo.original_due_date);
       addDateItem(dates, 'Actual', todo.actual_date);
@@ -107,7 +112,9 @@ window.Steel2Todo.todoList = {
       canChangeTodo = () => true,
       onRevise,
       onStatusChange,
+      shopNames = new Map(),
       showAssignee = false,
+      showShop = false,
     } = options;
     container.replaceChildren();
 
@@ -125,6 +132,7 @@ window.Steel2Todo.todoList = {
     const headerRow = document.createElement('tr');
     const columns = [
       'Todo',
+      ...(showShop ? ['Shop'] : []),
       ...(showAssignee ? ['PIC'] : []),
       'Status',
       'Original due date',
@@ -154,6 +162,10 @@ window.Steel2Todo.todoList = {
         titleCell.append(description);
       }
       row.append(titleCell);
+
+      if (showShop) {
+        row.append(createTextCell(shopNames.get(todo.shop_id) || '—'));
+      }
 
       if (showAssignee) {
         const assigneeCell = document.createElement('td');
@@ -267,8 +279,9 @@ window.Steel2Todo.todoList = {
   },
 };
 
-function addDateItem(container, label, value) {
+function addDateItem(container, label, value, className = '') {
   const item = document.createElement('span');
+  item.className = className;
   const strong = document.createElement('strong');
   strong.textContent = `${label}: `;
   item.append(strong, document.createTextNode(formatDate(value)));
